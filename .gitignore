@@ -1,0 +1,43 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Node / Next.js artifacts
+node_modules/
+.next/
+.turbo/
+yarn.lock
+package-lock.json
+npm-debug.log*
+yarn-error.log*
+pnpm-lock.yaml
+
+# Build outputs
+dist/
+build/
+out/
+coverage/
+
+# Java & IDE artifacts
+target/
+*.iml
+.idea/
+.classpath
+.project
+.settings/
+
+# Environment & local config
+.env*
+*.local
+
+# Logs
+*.log
+
+# VS Code extension artifacts
+*.vsix
+.vscode-test/
+
+# VS Code settings
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json

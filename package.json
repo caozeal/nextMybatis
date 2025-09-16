@@ -1,0 +1,58 @@
+{
+  "name": "nextmybatis-extension",
+  "displayName": "NextMybatis Extension",
+  "description": "VS Code extension scaffold for the NextMybatis project.",
+  "version": "0.0.1",
+  "publisher": "your-name",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:nextmybatis-extension.helloWorld",
+    "onCommand:nextmybatis-extension.refreshIndex",
+    "onLanguage:java",
+    "onLanguage:xml",
+    "workspaceContains:**/*Mapper.java",
+    "workspaceContains:**/*Mapper.xml"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "nextmybatis-extension.helloWorld",
+        "title": "NextMybatis: Hello World"
+      },
+      {
+        "command": "nextmybatis-extension.refreshIndex",
+        "title": "NextMybatis: Refresh Mapper Index"
+      },
+      {
+        "command": "nextmybatis-extension.openXmlForMethod",
+        "title": "NextMybatis: 跳转到 Mapper XML"
+      },
+      {
+        "command": "nextmybatis-extension.openJavaForStatement",
+        "title": "NextMybatis: 跳转到 Mapper 接口"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "npx vsce package",
+    "test": "npm run compile && node ./dist/test/runTest.js"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.8",
+    "@types/node": "^20.14.2",
+    "@types/vscode": "^1.90.0",
+    "@vscode/test-electron": "^2.4.0",
+    "glob": "^10.4.5",
+    "mocha": "^10.4.0",
+    "typescript": "^5.5.4"
+  }
+}
