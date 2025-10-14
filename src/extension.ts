@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { MapperIndex } from './indexing/mapperIndex';
 import { JavaMapperCodeLensProvider } from './providers/javaCodeLensProvider';
 import { XmlMapperCodeLensProvider } from './providers/xmlCodeLensProvider';
+import { JavaMapperCompletionProvider } from './providers/javaCompletionProvider';
 
 let mapperIndex: MapperIndex | undefined;
 
@@ -15,6 +16,11 @@ export async function activate(context: vscode.ExtensionContext) {
   const javaLensRegistration = vscode.languages.registerCodeLensProvider(
     { language: 'java', scheme: 'file' },
     javaLensProvider
+  );
+  const javaCompletionRegistration = vscode.languages.registerCompletionItemProvider(
+    { language: 'java', scheme: 'file' },
+    new JavaMapperCompletionProvider(() => mapperIndex!),
+    ' ', '\t', '\n', '('
   );
   const xmlLensRegistration = vscode.languages.registerCodeLensProvider(
     { language: 'xml', scheme: 'file' },
@@ -64,6 +70,28 @@ export async function activate(context: vscode.ExtensionContext) {
     }
   );
 
+  const createXmlCommand = vscode.commands.registerCommand(
+    'nextmybatis-extension.createXmlForMethod',
+    async (namespace: string, methodName: string, parameterSignature?: string) => {
+      if (!mapperIndex) {
+        vscode.window.showWarningMessage('Mapper 索引尚未初始化');
+        return;
+      }
+      const target = await mapperIndex.prepareXmlInsertion(namespace);
+      if (!target) {
+        vscode.window.showInformationMessage('未找到可写入的 Mapper XML 文件');
+        return;
+      }
+      await revealLocation(target.location);
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        return;
+      }
+      const snippet = buildXmlSnippet(methodName, parameterSignature);
+      await editor.insertSnippet(snippet, target.insertPosition);
+    }
+  );
+
   const helloCommand = vscode.commands.registerCommand('nextmybatis-extension.helloWorld', () => {
     vscode.window.showInformationMessage('Hello from NextMybatis Extension!');
   });
@@ -71,9 +99,11 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     javaLensRegistration,
     xmlLensRegistration,
+    javaCompletionRegistration,
     refreshCommand,
     gotoXmlCommand,
     gotoJavaCommand,
+    createXmlCommand,
     helloCommand,
     mapperIndex
   );
@@ -113,7 +143,18 @@ async function openLocationPicker(
 
 async function revealLocation(location: vscode.Location) {
   const document = await vscode.workspace.openTextDocument(location.uri);
-  const editor = await vscode.window.showTextDocument(document, { preview: true });
-  editor.revealRange(location.range, vscode.TextEditorRevealType.InCenter);
-  editor.selection = new vscode.Selection(location.range.start, location.range.end);
+  await vscode.window.showTextDocument(document, { preview: true, selection: location.range });
 }
+
+function buildXmlSnippet(methodName: string, parameterSignature?: string): vscode.SnippetString {
+  const parameterType = parameterSignature?.slice(1, -1) || 'Object';
+  const snippet = new vscode.SnippetString();
+  snippet.appendText(`  <select id="${methodName}" parameterType="${parameterType}">\n`);
+  snippet.appendText('    SELECT *\n');
+  snippet.appendText('    FROM table\n');
+  snippet.appendText('    WHERE condition\n');
+  snippet.appendText('  </select>\n');
+  snippet.appendPlaceholder('');
+  return snippet;
+}
+

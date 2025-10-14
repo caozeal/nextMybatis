@@ -90,6 +90,22 @@ export class MapperIndex implements vscode.Disposable {
     return this.xmlIndex.get(key) ?? [];
   }
 
+  async prepareXmlInsertion(
+    namespace: string
+  ): Promise<{ location: vscode.Location; insertPosition: vscode.Position } | undefined> {
+    const entry = [...this.xmlFiles.values()].find((file) => file.namespace === namespace);
+    if (!entry) {
+      return undefined;
+    }
+    const document = await vscode.workspace.openTextDocument(entry.uri);
+    const text = document.getText();
+    const closingIndex = text.lastIndexOf('</mapper>');
+    const insertOffset = closingIndex >= 0 ? closingIndex : text.length;
+    const insertPosition = document.positionAt(insertOffset);
+    const location = new vscode.Location(entry.uri, new vscode.Range(insertPosition, insertPosition));
+    return { location, insertPosition };
+  }
+
   async reindexDocument(document: vscode.TextDocument): Promise<void> {
     if (document.languageId === 'java' && isJavaMapperPath(document.fileName)) {
       await this.indexJavaFile(document.uri, document);

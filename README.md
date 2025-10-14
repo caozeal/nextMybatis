@@ -4,6 +4,7 @@ This VS Code extension is the starting point for tools that integrate with the N
 
 ## Features
 - 在 Mapper 接口方法与 XML SQL 节点上显示 MyBatis CodeLens，点击即可在二者之间跳转。
+- Java Mapper 中提供补全：列出已存在的 XML `id`，并可一键生成缺失的 SQL 模板。
 - `NextMybatis: Refresh Mapper Index` 命令可手动刷新索引。
 - `NextMybatis: Hello World` 仍保留用于快速验证扩展激活。
 

@@ -36,6 +36,10 @@
       {
         "command": "nextmybatis-extension.openJavaForStatement",
         "title": "NextMybatis: 跳转到 Mapper 接口"
+      },
+      {
+        "command": "nextmybatis-extension.createXmlForMethod",
+        "title": "NextMybatis: Create Mapper XML for Method"
       }
     ]
   },
