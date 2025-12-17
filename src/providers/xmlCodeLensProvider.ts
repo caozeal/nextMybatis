@@ -6,7 +6,10 @@ export class XmlMapperCodeLensProvider implements vscode.CodeLensProvider {
   private readonly changeEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.changeEmitter.event;
 
-  constructor(private readonly getIndex: () => MapperIndex) {}
+  constructor(
+    private readonly getIndex: () => MapperIndex,
+    private readonly outputChannel: vscode.OutputChannel
+  ) {}
 
   refresh(): void {
     this.changeEmitter.fire();

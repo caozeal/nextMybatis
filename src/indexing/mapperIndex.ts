@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { parseJavaMapper } from './javaParser';
 import { parseXmlMapper } from './xmlParser';
 import { createMapperKey, JavaMapperMethod, MapperKey, XmlMapperStatement } from './types';
 
-const JAVA_GLOB = '**/*Mapper.java';
-const XML_GLOB = '**/*Mapper.xml';
+const JAVA_GLOB = '**/*Mapper{,Ex}.java';
+const XML_GLOB = '**/*Mapper{,Ex}.xml';
 const EXCLUDE_GLOB = '{**/node_modules/**,**/.git/**,**/target/**,**/build/**,**/out/**}';
 
 interface JavaFileEntry {
@@ -28,6 +29,8 @@ export class MapperIndex implements vscode.Disposable {
   private initialized = false;
   private refreshLock: Promise<void> = Promise.resolve();
 
+  constructor(private readonly outputChannel?: vscode.OutputChannel) {}
+
   async initialize(): Promise<void> {
     if (this.initialized) {
       return;
@@ -43,6 +46,9 @@ export class MapperIndex implements vscode.Disposable {
   }
 
   private async performRefresh(): Promise<void> {
+    const startTime = Date.now();
+    this.outputChannel?.appendLine('[INFO] 开始刷新 Mapper 索引');
+
     this.javaFiles.clear();
     this.xmlFiles.clear();
     this.javaIndex.clear();
@@ -57,6 +63,15 @@ export class MapperIndex implements vscode.Disposable {
     for (const uri of xmlUris) {
       await this.indexXmlFile(uri);
     }
+
+    const durationMs = Date.now() - startTime;
+    let xmlLocationCount = 0;
+    for (const locations of this.xmlIndex.values()) {
+      xmlLocationCount += locations.length;
+    }
+    this.outputChannel?.appendLine(
+      `[INFO] 索引刷新完成: ${this.javaIndex.size} 个 Java 接口, ${xmlLocationCount} 个 XML 语句, 耗时 ${durationMs}ms`
+    );
   }
 
   dispose(): void {
@@ -79,6 +94,7 @@ export class MapperIndex implements vscode.Disposable {
   }
 
   getXmlLocations(namespace: string, methodName: string, parameterSignature?: string): vscode.Location[] {
+    const attemptedSignature = Boolean(parameterSignature);
     if (parameterSignature) {
       const signatureKey = createMapperKey(namespace, methodName, parameterSignature);
       const signatureLocations = this.xmlIndex.get(signatureKey);
@@ -87,7 +103,11 @@ export class MapperIndex implements vscode.Disposable {
       }
     }
     const key = createMapperKey(namespace, methodName);
-    return this.xmlIndex.get(key) ?? [];
+    const locations = this.xmlIndex.get(key) ?? [];
+    if (!locations.length) {
+      this.outputChannel?.appendLine(`[INFO] 未找到 XML 映射: ${key}${attemptedSignature ? '，已尝试签名' : ''}`);
+    }
+    return locations;
   }
 
   async prepareXmlInsertion(
@@ -107,10 +127,17 @@ export class MapperIndex implements vscode.Disposable {
   }
 
   async reindexDocument(document: vscode.TextDocument): Promise<void> {
-    if (document.languageId === 'java' && isJavaMapperPath(document.fileName)) {
-      await this.indexJavaFile(document.uri, document);
-    } else if (document.languageId === 'xml' && isXmlMapperPath(document.fileName)) {
-      await this.indexXmlFile(document.uri, document);
+    try {
+      if (document.languageId === 'java' && isJavaMapperPath(document.fileName)) {
+        await this.indexJavaFile(document.uri, document);
+      } else if (document.languageId === 'xml' && isXmlMapperPath(document.fileName)) {
+        await this.indexXmlFile(document.uri, document);
+      }
+    } catch (error) {
+      const fileName = path.basename(document.fileName || document.uri.fsPath);
+      const reason = error instanceof Error ? error.message : String(error);
+      this.outputChannel?.appendLine(`[ERROR] 重新索引失败: ${fileName}，原因: ${reason}`);
+      throw error;
     }
   }
 
@@ -118,11 +145,13 @@ export class MapperIndex implements vscode.Disposable {
     this.disposables.push(
       vscode.workspace.onDidSaveTextDocument((doc) => {
         void this.reindexDocument(doc).catch((error) => {
+          this.outputChannel?.appendLine(`刷新 Mapper 索引失败: ${String(error)}`);
           console.error('刷新 Mapper 索引失败', error);
         });
       }),
       vscode.workspace.onDidCreateFiles((event) => {
         void Promise.all(event.files.map((uri) => this.reindexUri(uri))).catch((error) => {
+          this.outputChannel?.appendLine(`创建文件后刷新 Mapper 索引失败: ${String(error)}`);
           console.error('创建文件后刷新 Mapper 索引失败', error);
         });
       }),
@@ -143,31 +172,59 @@ export class MapperIndex implements vscode.Disposable {
   }
 
   private async indexJavaFile(uri: vscode.Uri, providedDocument?: vscode.TextDocument) {
-    const document = providedDocument ?? (await vscode.workspace.openTextDocument(uri));
-    if (!isJavaMapperPath(uri.fsPath)) {
+    try {
+      const document = providedDocument ?? (await vscode.workspace.openTextDocument(uri));
+      if (!isJavaMapperPath(uri.fsPath)) {
+        this.removeJavaFile(uri);
+        return;
+      }
+
+      const parsed = (parseJavaMapper as unknown as (
+        document: vscode.TextDocument,
+        outputChannel?: vscode.OutputChannel
+      ) => ReturnType<typeof parseJavaMapper>)(document, this.outputChannel);
+
+      if (!parsed) {
+        this.removeJavaFile(uri);
+        return;
+      }
+      this.storeJavaEntry({ uri, namespace: parsed.namespace, methods: parsed.methods });
+      this.outputChannel?.appendLine(`[INFO] 索引 Java 文件: ${parsed.namespace}（${parsed.methods.length}）`);
+    } catch (error) {
+      const fileName = path.basename(uri.fsPath);
+      const reason = error instanceof Error ? error.message : String(error);
+      this.outputChannel?.appendLine(`[ERROR] 索引 Java 文件失败: ${fileName}，原因: ${reason}`);
+      console.error('索引 Java 文件失败', { uri: uri.toString(), error });
       this.removeJavaFile(uri);
-      return;
     }
-    const parsed = parseJavaMapper(document);
-    if (!parsed) {
-      this.removeJavaFile(uri);
-      return;
-    }
-    this.storeJavaEntry({ uri, namespace: parsed.namespace, methods: parsed.methods });
   }
 
   private async indexXmlFile(uri: vscode.Uri, providedDocument?: vscode.TextDocument) {
-    const document = providedDocument ?? (await vscode.workspace.openTextDocument(uri));
-    if (!isXmlMapperPath(uri.fsPath)) {
+    try {
+      const document = providedDocument ?? (await vscode.workspace.openTextDocument(uri));
+      if (!isXmlMapperPath(uri.fsPath)) {
+        this.removeXmlFile(uri);
+        return;
+      }
+
+      const parsed = (parseXmlMapper as unknown as (
+        document: vscode.TextDocument,
+        outputChannel?: vscode.OutputChannel
+      ) => ReturnType<typeof parseXmlMapper>)(document, this.outputChannel);
+
+      if (!parsed) {
+        this.removeXmlFile(uri);
+        return;
+      }
+      this.storeXmlEntry({ uri, namespace: parsed.namespace, statements: parsed.statements });
+      this.outputChannel?.appendLine(`[INFO] 索引 XML 文件: ${parsed.namespace}（${parsed.statements.length}）`);
+    } catch (error) {
+      const fileName = path.basename(uri.fsPath);
+      const reason = error instanceof Error ? error.message : String(error);
+      this.outputChannel?.appendLine(`[ERROR] 索引 XML 文件失败: ${fileName}，原因: ${reason}`);
+      console.error('索引 XML 文件失败', { uri: uri.toString(), error });
       this.removeXmlFile(uri);
-      return;
     }
-    const parsed = parseXmlMapper(document);
-    if (!parsed) {
-      this.removeXmlFile(uri);
-      return;
-    }
-    this.storeXmlEntry({ uri, namespace: parsed.namespace, statements: parsed.statements });
   }
 
   private storeJavaEntry(entry: JavaFileEntry) {
@@ -273,9 +330,9 @@ export class MapperIndex implements vscode.Disposable {
 }
 
 function isJavaMapperPath(path: string): boolean {
-  return /Mapper\.java$/i.test(path);
+  return /Mapper\.java$/i.test(path) || /MapperEx\.java$/i.test(path);
 }
 
 function isXmlMapperPath(path: string): boolean {
-  return /Mapper\.xml$/i.test(path);
+  return /Mapper\.xml$/i.test(path) || /MapperEx\.xml$/i.test(path);
 }

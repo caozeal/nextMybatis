@@ -4,12 +4,16 @@ import { JavaMapperMethod, JavaMapperParseResult } from './types';
 const PACKAGE_REGEX = /^\s*package\s+([\w\.]+)\s*;/m;
 const INTERFACE_REGEX = /^\s*(?:public\s+)?interface\s+(\w+)/m;
 
-export function parseJavaMapper(document: vscode.TextDocument): JavaMapperParseResult | undefined {
+export function parseJavaMapper(
+  document: vscode.TextDocument,
+  outputChannel?: vscode.OutputChannel
+): JavaMapperParseResult | undefined {
   const text = document.getText();
   const packageMatch = text.match(PACKAGE_REGEX);
   const interfaceMatch = text.match(INTERFACE_REGEX);
 
   if (!interfaceMatch) {
+    outputChannel?.appendLine(`[WARN] 未找到 interface 声明: ${document.fileName}`);
     return undefined;
   }
 
@@ -17,8 +21,9 @@ export function parseJavaMapper(document: vscode.TextDocument): JavaMapperParseR
   const interfaceName = interfaceMatch[1];
   const namespace = packageName ? `${packageName}.${interfaceName}` : interfaceName;
 
-  const methods = collectMethods(document);
+  const methods = collectMethods(document, outputChannel);
   if (!methods.length) {
+    outputChannel?.appendLine(`[WARN] 接口 ${namespace} 无可索引方法`);
     return undefined;
   }
 
@@ -28,7 +33,10 @@ export function parseJavaMapper(document: vscode.TextDocument): JavaMapperParseR
   };
 }
 
-function collectMethods(document: vscode.TextDocument): JavaMapperMethod[] {
+function collectMethods(
+  document: vscode.TextDocument,
+  outputChannel?: vscode.OutputChannel
+): JavaMapperMethod[] {
   const results: JavaMapperMethod[] = [];
   let buffer = '';
   let signatureStart = -1;

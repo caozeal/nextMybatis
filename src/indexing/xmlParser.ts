@@ -4,13 +4,18 @@ import { XmlMapperParseResult, XmlMapperStatement } from './types';
 const NAMESPACE_REGEX = /<mapper[^>]*\bnamespace\s*=\s*(['"])([^'"\s]+)\1/;
 const STATEMENT_REGEX = /<(select|insert|update|delete)\b[^>]*\bid\s*=\s*(['"])([^'"\s]+)\2/gi;
 
-export function parseXmlMapper(document: vscode.TextDocument): XmlMapperParseResult | undefined {
+export function parseXmlMapper(
+  document: vscode.TextDocument,
+  outputChannel?: vscode.OutputChannel
+): XmlMapperParseResult | undefined {
   const text = document.getText();
   const namespaceMatch = text.match(NAMESPACE_REGEX);
   if (!namespaceMatch) {
+    outputChannel?.appendLine(`[WARN] XML 缺少 namespace 属性: ${document.fileName}`);
     return undefined;
   }
   const namespace = namespaceMatch[2];
+  outputChannel?.appendLine(`[INFO] 解析 XML namespace: ${namespace}`);
   const statements = collectStatements(document, text);
   if (!statements.length) {
     return undefined;

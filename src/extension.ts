@@ -5,13 +5,23 @@ import { XmlMapperCodeLensProvider } from './providers/xmlCodeLensProvider';
 import { JavaMapperCompletionProvider } from './providers/javaCompletionProvider';
 
 let mapperIndex: MapperIndex | undefined;
+let outputChannel: vscode.OutputChannel | undefined;
+
+export function getOutputChannel(): vscode.OutputChannel {
+  if (!outputChannel) {
+    outputChannel = vscode.window.createOutputChannel('NextMybatis');
+  }
+  return outputChannel;
+}
 
 export async function activate(context: vscode.ExtensionContext) {
-  mapperIndex = new MapperIndex();
+  outputChannel = vscode.window.createOutputChannel('NextMybatis');
+
+  mapperIndex = new MapperIndex(outputChannel);
   await mapperIndex.initialize();
 
-  const javaLensProvider = new JavaMapperCodeLensProvider(() => mapperIndex!);
-  const xmlLensProvider = new XmlMapperCodeLensProvider(() => mapperIndex!);
+  const javaLensProvider = new JavaMapperCodeLensProvider(() => mapperIndex!, outputChannel);
+  const xmlLensProvider = new XmlMapperCodeLensProvider(() => mapperIndex!, outputChannel);
 
   const javaLensRegistration = vscode.languages.registerCodeLensProvider(
     { language: 'java', scheme: 'file' },
@@ -97,6 +107,7 @@ export async function activate(context: vscode.ExtensionContext) {
   });
 
   context.subscriptions.push(
+    outputChannel,
     javaLensRegistration,
     xmlLensRegistration,
     javaCompletionRegistration,
@@ -110,6 +121,7 @@ export async function activate(context: vscode.ExtensionContext) {
 }
 
 export function deactivate() {
+  outputChannel?.dispose();
   mapperIndex?.dispose();
 }
 
@@ -157,4 +169,3 @@ function buildXmlSnippet(methodName: string, parameterSignature?: string): vscod
   snippet.appendPlaceholder('');
   return snippet;
 }
-
