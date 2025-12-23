@@ -4,8 +4,8 @@ import { parseJavaMapper } from './javaParser';
 import { parseXmlMapper } from './xmlParser';
 import { createMapperKey, JavaMapperMethod, MapperKey, XmlMapperStatement } from './types';
 
-const JAVA_GLOB = '**/*Mapper{,Ex}.java';
-const XML_GLOB = '**/*Mapper{,Ex}.xml';
+const JAVA_GLOB = '**/*{Mapper,MapperEx}.java';
+const XML_GLOB = '**/*{Mapper,MapperEx}.xml';
 const EXCLUDE_GLOB = '{**/node_modules/**,**/.git/**,**/target/**,**/build/**,**/out/**}';
 
 interface JavaFileEntry {
@@ -29,7 +29,7 @@ export class MapperIndex implements vscode.Disposable {
   private initialized = false;
   private refreshLock: Promise<void> = Promise.resolve();
 
-  constructor(private readonly outputChannel?: vscode.OutputChannel) {}
+  constructor(private readonly outputChannel?: vscode.OutputChannel) { }
 
   async initialize(): Promise<void> {
     if (this.initialized) {
@@ -330,9 +330,9 @@ export class MapperIndex implements vscode.Disposable {
 }
 
 function isJavaMapperPath(path: string): boolean {
-  return /Mapper\.java$/i.test(path) || /MapperEx\.java$/i.test(path);
+  return /Mapper(Ex)?\.java$/i.test(path);
 }
 
 function isXmlMapperPath(path: string): boolean {
-  return /Mapper\.xml$/i.test(path) || /MapperEx\.xml$/i.test(path);
+  return /Mapper(Ex)?\.xml$/i.test(path);
 }

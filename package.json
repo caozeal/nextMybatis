@@ -2,7 +2,7 @@
   "name": "nextmybatis-extension",
   "displayName": "NextMybatis Extension",
   "description": "VS Code extension scaffold for the NextMybatis project.",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "your-name",
   "engines": {
     "vscode": "^1.90.0"
@@ -15,8 +15,8 @@
     "onCommand:nextmybatis-extension.refreshIndex",
     "onLanguage:java",
     "onLanguage:xml",
-    "workspaceContains:**/*Mapper{,Ex}.java",
-    "workspaceContains:**/*Mapper{,Ex}.xml"
+    "workspaceContains:**/*{Mapper,MapperEx}.java",
+    "workspaceContains:**/*{Mapper,MapperEx}.xml"
   ],
   "main": "./dist/extension.js",
   "contributes": {
