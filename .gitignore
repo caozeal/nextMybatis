@@ -38,6 +38,6 @@ target/
 .vscode-test/
 
 # VS Code settings
-.vscode/*
+.vscode/
 
 .serena/
